@@ -537,12 +537,21 @@
     const canvasContextPrototype = CanvasRenderingContext2D.prototype;
     canvasContextPrototype.drawImage_ = CanvasRenderingContext2D.prototype.drawImage;
     canvasContextPrototype.drawImage = function () {
-      const { src, crossOrigin } = arguments[0];
-      if (src.startsWith('http') && location.origin !== src.slice(0, src.indexOf('/', 8)) && !crossOrigin) {
-        console.log('%c 【自动获取图片】站点正在加载无法下载的图片，请自行访问该链接下载：', 'color: orange;', src);
-        return;
+      // drawImage() 的第 1 个参数可以是 HTMLImageElement、HTMLCanvasElement、
+      // ImageBitmap、SVGImageElement 或 VideoFrame —— 后几种没有 src，
+      // 直接解构 { src } 会拿到 undefined，src.startsWith() 抛 TypeError。
+      const source = arguments[0];
+      const src = source && typeof source.src === 'string' ? source.src : '';
+      const crossOrigin = source ? source.crossOrigin : undefined;
+      if (src.startsWith('http')) {
+        const slash = src.indexOf('/', 8);
+        const srcOrigin = slash > 0 ? src.slice(0, slash) : '';
+        if (srcOrigin && location.origin !== srcOrigin && !crossOrigin) {
+          console.log('%c 【自动获取图片】站点正在加载无法下载的图片，请自行访问该链接下载：', 'color: orange;', src);
+          return;
+        }
       }
-      this.drawImage_.apply(this, arguments);
+      return this.drawImage_.apply(this, arguments);
     };
   }
 })();
